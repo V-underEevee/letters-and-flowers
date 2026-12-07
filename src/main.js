@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { Flower } from './Flower.js';
 
-// =====================================
-// CONFIGURACIÓN
-// =====================================
+// ========================================
+// DOM
+// ========================================
 
 const container = document.getElementById('canvas-container');
 
@@ -15,338 +15,675 @@ const lockButton = document.getElementById('lock-btn');
 const lockLabel = document.getElementById('lock-label');
 const lockIcon = document.getElementById('lock-icon');
 
+const rotationLabel = document.getElementById('rotation-label');
+const chapterCounter = document.getElementById('chapter-counter');
+
+
+// ========================================
+// STATE
+// ========================================
+
 let bloom = 0.12;
+
 let locked = false;
+let dragging = false;
+
 let rotationDirection = 1;
 
-let dragging = false;
 let previousX = 0;
 let previousY = 0;
 
-// =====================================
-// ESCENA
-// =====================================
+let activeChapter = 0;
+
+const clock = new THREE.Clock();
+
+
+// ========================================
+// SCENE
+// ========================================
 
 const scene = new THREE.Scene();
 
-scene.background = new THREE.Color(0x080d14);
-scene.fog = new THREE.Fog(0x080d14, 10, 22);
+scene.background = new THREE.Color(0x070b16);
 
-const camera = new THREE.PerspectiveCamera(
-	  38,
-	    container.clientWidth / container.clientHeight,
-	      0.1,
-	        100
-	        );
+scene.fog = new THREE.FogExp2(
+	  0x070b16,
+	    0.035
+	    );
 
-	        camera.position.set(0, 3.3, 9);
-	        camera.lookAt(0, 1.65, 0);
 
-	        // =====================================
-	        // RENDERIZADOR
-	        // =====================================
+	    const camera = new THREE.PerspectiveCamera(
+	    	  38,
+	    	    container.clientWidth / container.clientHeight,
+	    	      0.1,
+	    	        100
+	    	        );
 
-	        const renderer = new THREE.WebGLRenderer({
-	        	  antialias: true,
-	        	    alpha: false
-	        	    });
+	    	        camera.position.set(0, 3.3, 9);
 
-	        	    renderer.setPixelRatio(
-	        	    	  Math.min(window.devicePixelRatio, 2)
-	        	    	  );
-
-	        	    	  renderer.setSize(
-	        	    	  	  container.clientWidth,
-	        	    	  	    container.clientHeight
-	        	    	  	    );
-
-	        	    	  	    renderer.shadowMap.enabled = true;
+	    	        camera.lookAt(0, 1.5, 0);
 
-	        	    	  	    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-	        	    	  	    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-	        	    	  	    renderer.toneMappingExposure = 1.25;
-
-	        	    	  	    container.appendChild(renderer.domElement);
 
-	        	    	  	    // =====================================
-	        	    	  	    // ILUMINACIÓN
-	        	    	  	    // =====================================
+	    	        // ========================================
+	    	        // RENDERER
+	    	        // ========================================
 
-	        	    	  	    const ambient = new THREE.AmbientLight(
-	        	    	  	    	  0xc4e8d1,
-	        	    	  	    	    1.6
-	        	    	  	    	    );
+	    	        const renderer = new THREE.WebGLRenderer({
 
-	        	    	  	    	    scene.add(ambient);
+	    	        	  antialias: true,
+	    	        	    alpha: false
 
-	        	    	  	    	    const mainLight = new THREE.DirectionalLight(
-	        	    	  	    	    	  0xffffff,
-	        	    	  	    	    	    3
-	        	    	  	    	    	    );
+	    	        	    });
 
-	        	    	  	    	    	    mainLight.position.set(3, 7, 5);
-	        	    	  	    	    	    scene.add(mainLight);
+	    	        	    renderer.setPixelRatio(
+	    	        	    	  Math.min(window.devicePixelRatio, 1.75)
+	    	        	    	  );
 
-	        	    	  	    	    	    const sideLight = new THREE.PointLight(
-	        	    	  	    	    	    	  0x83c5a4,
-	        	    	  	    	    	    	    18,
-	        	    	  	    	    	    	      15
-	        	    	  	    	    	    	      );
+	    	        	    	  renderer.setSize(
+	    	        	    	  	  container.clientWidth,
+	    	        	    	  	    container.clientHeight
+	    	        	    	  	    );
 
-	        	    	  	    	    	    	      sideLight.position.set(-4, 3, 2);
-	        	    	  	    	    	    	      scene.add(sideLight);
+	    	        	    	  	    renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-	        	    	  	    	    	    	      const backLight = new THREE.PointLight(
-	        	    	  	    	    	    	      	  0x6689d9,
-	        	    	  	    	    	    	      	    12,
-	        	    	  	    	    	    	      	      12
-	        	    	  	    	    	    	      	      );
+	    	        	    	  	    renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-	        	    	  	    	    	    	      	      backLight.position.set(2, 4, -4);
-	        	    	  	    	    	    	      	      scene.add(backLight);
+	    	        	    	  	    renderer.toneMappingExposure = 1.25;
 
-	        	    	  	    	    	    	      	      // =====================================
-	        	    	  	    	    	    	      	      // GRUPO PRINCIPAL
-	        	    	  	    	    	    	      	      // =====================================
+	    	        	    	  	    container.appendChild(renderer.domElement);
 
-	        	    	  	    	    	    	      	      // Todo lo que esté dentro de este grupo
-	        	    	  	    	    	    	      	      // girará junto durante la presentación 360°.
 
-	        	    	  	    	    	    	      	      const composition = new THREE.Group();
+	    	        	    	  	    // ========================================
+	    	        	    	  	    // LIGHTS
+	    	        	    	  	    // ========================================
 
-	        	    	  	    	    	    	      	      scene.add(composition);
+	    	        	    	  	    scene.add(
 
-	        	    	  	    	    	    	      	      // =====================================
-	        	    	  	    	    	    	      	      // CREACIÓN DE FLORES
-	        	    	  	    	    	    	      	      // =====================================
+	    	        	    	  	    	  new THREE.AmbientLight(
+	    	        	    	  	    	  	    0xc6d9ed,
+	    	        	    	  	    	  	        1.2
+	    	        	    	  	    	  	          )
 
-	        	    	  	    	    	    	      	      const tulip = new Flower(
-	        	    	  	    	    	    	      	      	  'tulip',
-	        	    	  	    	    	    	      	      	    0xd66e91,
-	        	    	  	    	    	    	      	      	      -1.25
-	        	    	  	    	    	    	      	      	      );
+	    	        	    	  	    	  	          );
 
-	        	    	  	    	    	    	      	      	      const lily = new Flower(
-	        	    	  	    	    	    	      	      	      	  'lily',
-	        	    	  	    	    	    	      	      	      	    0xe8d6bd,
-	        	    	  	    	    	    	      	      	      	      1.25
-	        	    	  	    	    	    	      	      	      	      );
 
-	        	    	  	    	    	    	      	      	      	      composition.add(tulip.group);
-	        	    	  	    	    	    	      	      	      	      composition.add(lily.group);
+	    	        	    	  	    	  	          const mainLight = new THREE.DirectionalLight(
+	    	        	    	  	    	  	          	  0xffffff,
+	    	        	    	  	    	  	          	    2.5
+	    	        	    	  	    	  	          	    );
 
-	        	    	  	    	    	    	      	      	      	      composition.scale.setScalar(0.88);
+	    	        	    	  	    	  	          	    mainLight.position.set(3, 7, 5);
 
-	        	    	  	    	    	    	      	      	      	      // =====================================
-	        	    	  	    	    	    	      	      	      	      // BASE VISUAL
-	        	    	  	    	    	    	      	      	      	      // =====================================
+	    	        	    	  	    	  	          	    scene.add(mainLight);
 
-	        	    	  	    	    	    	      	      	      	      const baseGeometry = new THREE.CylinderGeometry(
-	        	    	  	    	    	    	      	      	      	      	  2.5,
-	        	    	  	    	    	    	      	      	      	      	    2.5,
-	        	    	  	    	    	    	      	      	      	      	      0.025,
-	        	    	  	    	    	    	      	      	      	      	        64
-	        	    	  	    	    	    	      	      	      	      	        );
 
-	        	    	  	    	    	    	      	      	      	      	        const baseMaterial = new THREE.MeshBasicMaterial({
-	        	    	  	    	    	    	      	      	      	      	        	  color: 0x203c34,
-	        	    	  	    	    	    	      	      	      	      	        	    wireframe: true,
-	        	    	  	    	    	    	      	      	      	      	        	      transparent: true,
-	        	    	  	    	    	    	      	      	      	      	        	        opacity: 0.35
-	        	    	  	    	    	    	      	      	      	      	        	        });
+	    	        	    	  	    	  	          	    const cyanLight = new THREE.PointLight(
+	    	        	    	  	    	  	          	    	  0x8fd9d0,
+	    	        	    	  	    	  	          	    	    15,
+	    	        	    	  	    	  	          	    	      14
+	    	        	    	  	    	  	          	    	      );
 
-	        	    	  	    	    	    	      	      	      	      	        	        const base = new THREE.Mesh(
-	        	    	  	    	    	    	      	      	      	      	        	        	  baseGeometry,
-	        	    	  	    	    	    	      	      	      	      	        	        	    baseMaterial
-	        	    	  	    	    	    	      	      	      	      	        	        	    );
+	    	        	    	  	    	  	          	    	      cyanLight.position.set(-4, 3, 2);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    base.position.y = -0.12;
-	        	    	  	    	    	    	      	      	      	      	        	        	    composition.add(base);
+	    	        	    	  	    	  	          	    	      scene.add(cyanLight);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    // =====================================
-	        	    	  	    	    	    	      	      	      	      	        	        	    // APERTURA DE PÉTALOS
-	        	    	  	    	    	    	      	      	      	      	        	        	    // =====================================
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    function updateBloom(value) {
+	    	        	    	  	    	  	          	    	      const violetLight = new THREE.PointLight(
+	    	        	    	  	    	  	          	    	      	  0x9887e9,
+	    	        	    	  	    	  	          	    	      	    12,
+	    	        	    	  	    	  	          	    	      	      14
+	    	        	    	  	    	  	          	    	      	      );
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	  bloom = THREE.MathUtils.clamp(value, 0, 1);
+	    	        	    	  	    	  	          	    	      	      violetLight.position.set(3, 4, -4);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	    tulip.setBloom(bloom);
-	        	    	  	    	    	    	      	      	      	      	        	        	    	      lily.setBloom(bloom);
+	    	        	    	  	    	  	          	    	      	      scene.add(violetLight);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	        slider.value = Math.round(bloom * 100);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	          bloomValue.textContent =
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              `${Math.round(bloom * 100)}%`;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              }
+	    	        	    	  	    	  	          	    	      	      // ========================================
+	    	        	    	  	    	  	          	    	      	      // MAIN COMPOSITION
+	    	        	    	  	    	  	          	    	      	      // ========================================
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              // Estado inicial
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              updateBloom(bloom);
+	    	        	    	  	    	  	          	    	      	      const composition = new THREE.Group();
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              // =====================================
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              // CONTROL DESLIZANTE
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              // =====================================
+	    	        	    	  	    	  	          	    	      	      scene.add(composition);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              slider.addEventListener('input', (event) => {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  updateBloom(Number(event.target.value) / 100);
+	    	        	    	  	    	  	          	    	      	      // ========================================
+	    	        	    	  	    	  	          	    	      	      // FLOWER REGISTRY
+	    	        	    	  	    	  	          	    	      	      // ========================================
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  });
+	    	        	    	  	    	  	          	    	      	      const flowers = {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  // =====================================
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  // BOTÓN LOCK
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  // =====================================
+	    	        	    	  	    	  	          	    	      	      	  lily: new Flower(
+	    	        	    	  	    	  	          	    	      	      	  	    'lily',
+	    	        	    	  	    	  	          	    	      	      	  	        0xe4c9df,
+	    	        	    	  	    	  	          	    	      	      	  	            0
+	    	        	    	  	    	  	          	    	      	      	  	              ),
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  lockButton.addEventListener('click', () => {
+	    	        	    	  	    	  	          	    	      	      	  	                tulip: new Flower(
+	    	        	    	  	    	  	          	    	      	      	  	                	    'tulip',
+	    	        	    	  	    	  	          	    	      	      	  	                	        0xd979a4,
+	    	        	    	  	    	  	          	    	      	      	  	                	            0
+	    	        	    	  	    	  	          	    	      	      	  	                	              )
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	  locked = !locked;
+	    	        	    	  	    	  	          	    	      	      	  	                	              };
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	    lockButton.classList.toggle('active', locked);
+	    	        	    	  	    	  	          	    	      	      	  	                	              Object.values(flowers).forEach(flower => {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	      lockLabel.textContent =
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	          locked ? 'LOCK ON' : 'LOCK OFF';
+	    	        	    	  	    	  	          	    	      	      	  	                	              	  flower.group.visible = false;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	            lockIcon.textContent =
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                locked ? '◉' : '○';
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    composition.add(flower.group);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                });
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    });
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                // =====================================
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                // INTERACCIÓN CON MOUSE Y TOUCH
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                // =====================================
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                const canvas = renderer.domElement;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    // ACTIVE FLOWER
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    // ========================================
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                canvas.addEventListener('pointerdown', (event) => {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    function getActiveFlower() {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	  dragging = true;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  if (activeChapter === 1) {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	    return flowers.lily;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	      }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	    previousX = event.clientX;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	      previousY = event.clientY;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        if (activeChapter === 2) {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	    return flowers.tulip;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	      }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        canvas.setPointerCapture(event.pointerId);
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        return null;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        });
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        canvas.addEventListener('pointermove', (event) => {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	  if (!dragging) return;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        function showFlower() {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	    const deltaX = event.clientX - previousX;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	      const deltaY = event.clientY - previousY;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  Object.values(flowers).forEach(flower => {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	        previousX = event.clientX;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	          previousY = event.clientY;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	    flower.group.visible = false;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            if (locked) {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	      });
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	    // LOCK: rotación manual libre.
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	        composition.rotation.y += deltaX * 0.008;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	        const active = getActiveFlower();
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	            composition.rotation.x += deltaY * 0.005;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          if (active) {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                composition.rotation.x = THREE.MathUtils.clamp(
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	      composition.rotation.x,
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	            -0.55,
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                  0.55
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                      );
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	    active.group.visible = true;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        } else {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	        active.setBloom(bloom);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	    // SIN LOCK: el movimiento horizontal
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	        // modifica la apertura de los pétalos.
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            if (Math.abs(deltaX) > 0) {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	      rotationDirection = deltaX > 0 ? 1 : -1;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          showFlower();
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            updateBloom(
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	        bloom + deltaX * 0.0025
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	              );
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                  }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          // COSMIC PARTICLES
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          // ========================================
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    });
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          function createStars() {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    function stopDragging() {
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  dragging = false;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	  const count = 1000;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  canvas.addEventListener('pointerup', stopDragging);
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  canvas.addEventListener('pointercancel', stopDragging);
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  canvas.addEventListener('lostpointercapture', stopDragging);
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	    const positions = [];
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  // =====================================
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  // AJUSTE DE PANTALLA
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  // =====================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      for (let i = 0; i < count; i++) {
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  window.addEventListener('resize', () => {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	    const x = (Math.random() - 0.5) * 30;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	  const width = container.clientWidth;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	    const height = container.clientHeight;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	        const y = (Math.random() - 0.5) * 20;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	      camera.aspect = width / height;
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	        camera.updateProjectionMatrix();
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	            const z = (Math.random() - 0.5) * 25;
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          renderer.setSize(width, height);
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                positions.push(x, y, z);
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          });
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                  }
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          // =====================================
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          // ANIMACIÓN PRINCIPAL
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          // =====================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                    const geometry = new THREE.BufferGeometry();
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          const clock = new THREE.Clock();
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      geometry.setAttribute(
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          function animate() {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	    'position',
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	  requestAnimationFrame(animate);
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        new THREE.Float32BufferAttribute(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	      positions,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	            3
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                )
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	    const delta = Math.min(clock.getDelta(), 0.05);
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                  );
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	      // Rotación automática del conjunto.
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	        // Se detiene al activar LOCK.
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    const material = new THREE.PointsMaterial({
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          if (!locked) {
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	    color: 0xd8e7ff,
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	    composition.rotation.y +=
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	          delta * 0.42 * rotationDirection;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	        size: 0.018,
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	            }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	            transparent: true,
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	              // Renderizado.
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	                renderer.render(scene, camera);
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                opacity: 0.7,
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	                }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                    sizeAttenuation: true,
 
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	                animate();
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          	                
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          	          }
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  	          }
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    	  })
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            	                    }
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            	            )
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        	            }
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                	                        }
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            	                )
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        	            }
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                	        })
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  	                })
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              	  })
-	        	    	  	    	    	    	      	      	      	      	        	        	    	              })
-	        	    	  	    	    	    	      	      	      	      	        	        	    }
-	        	    	  	    	    	    	      	      	      	      	        	        )
-	        	    	  	    	    	    	      	      	      	      	        })
-	        	    	  	    	    	    	      	      	      	      )
-	        	    	  	    	    	    	      	      	      )
-	        	    	  	    	    	    	      	      )
-	        	    	  	    	    	    	      )
-	        	    	  	    	    	    )
-	        	    	  	    	    )
-	        	    	  	    )
-	        	    	  )
-	        	    )
-	        })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                        depthWrite: false
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                          });
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            const stars = new THREE.Points(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	    geometry,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	        material
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	          );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	            scene.add(stars);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              return stars;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              const stars = createStars();
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              // EXTRA GLOW PARTICLES
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              function createDust() {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	  const count = 180;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	    const positions = [];
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      for (let i = 0; i < count; i++) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    positions.push(
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	      (Math.random() - 0.5) * 15,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	            (Math.random() - 0.5) * 10,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                  (Math.random() - 0.5) * 10
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                      );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                        }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                          const geometry = new THREE.BufferGeometry();
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            geometry.setAttribute(
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	    'position',
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        new THREE.Float32BufferAttribute(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	      positions,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	            3
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                )
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                  );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    const material = new THREE.PointsMaterial({
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	    color: 0xa6d9cf,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	        size: 0.025,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	            transparent: true,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                opacity: 0.32,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                    blending: THREE.AdditiveBlending,
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                        depthWrite: false
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                          });
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            const dust = new THREE.Points(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	    geometry,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	        material
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	          );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	            scene.add(dust);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              return dust;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              const dust = createDust();
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              // BLOOM CONTROL
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              function updateBloom(value) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  bloom = THREE.MathUtils.clamp(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	    value,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	        0,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	            1
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	              );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                const flower = getActiveFlower();
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  if (flower) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	    flower.setBloom(bloom);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	      }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	        slider.value = Math.round(bloom * 100);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	          bloomValue.textContent =
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              `${Math.round(bloom * 100)}%`;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              slider.addEventListener('input', event => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  updateBloom(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	    Number(event.target.value) / 100
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      // LOCK CONTROL
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      lockButton.addEventListener('click', () => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	  locked = !locked;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    lockButton.classList.toggle(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	    'active',
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	        locked
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	          );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	            lockLabel.textContent =
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                locked ? 'LOCK ON' : 'LOCK OFF';
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                  lockIcon.textContent =
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                      locked ? '◉' : '○';
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                        rotationLabel.textContent =
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            locked ? 'MANUAL ROTATION' : 'AUTOMATIC ROTATION';
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            // POINTER INTERACTION
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            const canvas = renderer.domElement;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            canvas.addEventListener('pointerdown', event => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	  dragging = true;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	    previousX = event.clientX;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	      previousY = event.clientY;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        canvas.setPointerCapture(event.pointerId);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        canvas.addEventListener('pointermove', event => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	  if (!dragging) return;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	    const deltaX = event.clientX - previousX;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	      const deltaY = event.clientY - previousY;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	        previousX = event.clientX;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	          previousY = event.clientY;
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            if (locked) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	    // Manual 3D rotation.
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	        composition.rotation.y += deltaX * 0.008;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	            composition.rotation.x += deltaY * 0.005;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                composition.rotation.x = THREE.MathUtils.clamp(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	      composition.rotation.x,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	            -0.65,
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                  0.65
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                      );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        } else {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	    // Horizontal gesture controls bloom.
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        if (deltaX !== 0) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	      rotationDirection = deltaX > 0 ? 1 : -1;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            updateBloom(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	        bloom + deltaX * 0.0025
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	              );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                  }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    function stopDragging() {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  dragging = false;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  canvas.addEventListener('pointerup', stopDragging);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  canvas.addEventListener('pointercancel', stopDragging);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  canvas.addEventListener('lostpointercapture', stopDragging);
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  // CHAPTER NAVIGATION
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  const chapters = document.querySelectorAll('.chapter');
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  const observer = new IntersectionObserver(entries => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  entries.forEach(entry => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	    if (!entry.isIntersecting) return;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        const index = Number(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	      entry.target.dataset.chapter
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	          );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	              if (index === activeChapter) return;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                  activeChapter = index;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                      chapterCounter.textContent =
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                            `${String(index).padStart(2, '0')} / 03`;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                if (index === 1) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	      bloom = 0.12;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          } else if (index === 2) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	      bloom = 0.12;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          } else {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	      bloom = 0;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	          }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	              updateBloom(bloom);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                  showFlower();
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                      composition.rotation.x = 0;
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                          composition.rotation.y = 0;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            });
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            }, {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  threshold: 0.55
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  });
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  chapters.forEach(chapter => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  observer.observe(chapter);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  // RESIZE
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  window.addEventListener('resize', () => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	  const width = container.clientWidth;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	    const height = container.clientHeight;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	      camera.aspect = width / height;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	        camera.updateProjectionMatrix();
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	          renderer.setSize(width, height);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            renderer.setPixelRatio(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	    Math.min(window.devicePixelRatio, 1.75)
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      // ========================================
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      // MAIN ANIMATION
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      // ========================================
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      function animate() {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	  requestAnimationFrame(animate);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    const delta = Math.min(
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	    clock.getDelta(),
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	        0.05
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	          );
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	            const flower = getActiveFlower();
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	              // Automatic 360-degree rotation.
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                if (!locked && flower) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	    composition.rotation.y +=
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	          delta * 0.42 * rotationDirection;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	            }
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	              // Flower animations.
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                Object.values(flowers).forEach(item => {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    if (item.group.visible) {
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	      item.update(delta);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	          }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	            });
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	              // Slow cosmic movement.
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                stars.rotation.y += delta * 0.003;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                  dust.rotation.y -= delta * 0.008;
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                    dust.rotation.x += delta * 0.002;
+
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                      renderer.render(scene, camera);
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                      }
+
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                      animate();
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    	                      
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                	    }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                	                })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    	                }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      	    )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            	      }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  	            )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  	  })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            	  })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          	                            }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          	          }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                	          }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        	                                }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  	        )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  	  })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    	  })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            	                    }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        	            )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        	        }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                	                        }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            	                )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        	            }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            	        })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    	                            })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      	    )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  	      })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              	  )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  	              })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  	                  }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              	  )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            	              }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    	                            )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        	                    })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            	        )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    	                            )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      	    )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              	      }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            	              }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    	                            )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        	                    })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      	        )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      	                      )
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          	      }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          	          }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  	          }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        	  })
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        	        }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  	        }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    	  }
+	    	        	    	  	    	  	          	    	      	      	  	                	              	    }
+	    	        	    	  	    	  	          	    	      	      	  	                	              })
+	    	        	    	  	    	  	          	    	      	      	  	                )
+	    	        	    	  	    	  	          	    	      	      	  )
+	    	        	    	  	    	  	          	    	      	      }
+	    	        	    	  	    	  	          	    	      )
+	    	        	    	  	    	  	          	    )
+	    	        	    	  	    	  	          )
+	    	        	    	  	    	  )
+	    	        	    	  	    )
+	    	        	    	  )
+	    	        	    )
+	    	        })
+	    )
 )
