@@ -1,126 +1,91 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-    <meta name="viewport"
-            content="width=device-width, initial-scale=1.0,
-                    maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b16">
+  <title>Letters & Flowers — Where words bloom</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="app">
+    <header class="header">
+      <a class="brand" href="#" aria-label="Letters and Flowers">
+        <span class="brand-mark">✳</span>
+        <span class="brand-copy">
+          <strong>LETTERS & FLOWERS</strong>
+          <small>WHERE WORDS BLOOM</small>
+        </span>
+      </a>
+      <span class="version">BOTANICAL STUDY / 001</span>
+    </header>
 
-                      <meta name="theme-color" content="#080d14">
-                        <title>Botanical | 3D Flower Garden</title>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span> INTERACTIVE BOTANICAL STUDY</p>
+        <h1>Floral<br><em>Structures.</em></h1>
+        <p class="intro">A living study of form, light and the delicate architecture of flowers.</p>
+        <p class="scroll-hint">SCROLL TO EXPLORE <span>↓</span></p>
+      </div>
 
-                          <link rel="stylesheet" href="./src/style.css">
+      <div class="viewport" id="viewport">
+        <div class="scene-label"><span class="status-dot"></span> LIVE SPECIMEN</div>
+        <div id="canvas-container" aria-label="Modelo 3D interactivo de un lirio"></div>
+        <div class="specimen-info">
+          <span>SPECIMEN 01 — LILIUM</span>
+          <h2>The Lily</h2>
+          <p>Procedural 3D botanical geometry</p>
+        </div>
+        <div class="gesture-hint">
+          <span>DRAG TO ROTATE</span>
+          <span>← VIEW →</span>
+        </div>
+      </div>
+    </section>
 
-                            <script type="importmap">
-                              {
-                              	    "imports": {
-                              	    	      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-                              	    	          }
-                              	    	            }
-                              	    	              </script>
-                              	    	              </head>
+    <section class="controls" aria-label="Flower controls">
+      <div class="control-heading">
+        <div>
+          <p class="eyebrow">INTERACTION</p>
+          <h2>Flower Controls</h2>
+        </div>
+        <button id="lock-btn" class="lock-btn" type="button" aria-pressed="false">
+          <span id="lock-icon">○</span>
+          <span id="lock-label">LOCK OFF</span>
+        </button>
+      </div>
 
-                              	    	              <body>
+      <div class="slider-section">
+        <div class="slider-label">
+          <label for="bloom-slider">PETAL OPENING</label>
+          <output id="bloom-value" for="bloom-slider">12%</output>
+        </div>
+        <input id="bloom-slider" type="range" min="0" max="100" value="12">
+        <div class="slider-ends"><span>CLOSED</span><span>FULL BLOOM</span></div>
+      </div>
 
-                              	    	                <main id="app">
+      <div class="instructions">
+        <div><span class="instruction-icon">↔</span><p><strong>Drag to interact</strong><small>Rotate the flower with your pointer</small></p></div>
+        <div><span class="instruction-icon">⟳</span><p><strong>Automatic 360°</strong><small>Continuous specimen rotation</small></p></div>
+        <div><span class="instruction-icon">⌖</span><p><strong>Lock to explore</strong><small>Pause automatic rotation</small></p></div>
+      </div>
+    </section>
 
-                              	    	                    <header class="header">
-                              	    	                          <div class="brand">
-                              	    	                                  <span class="brand-mark">✳</span>
-                              	    	                                          <div>
-                              	    	                                                    <h1>BOTANICAL</h1>
-                              	    	                                                              <p>GEOMETRIC FLOWER STUDIES</p>
-                              	    	                                                                      </div>
-                              	    	                                                                            </div>
-
-                              	    	                                                                                  <div class="version">3D / 001</div>
-                              	    	                                                                                      </header>
-
-                              	    	                                                                                          <section class="viewport" id="viewport">
-
-                              	    	                                                                                                <div class="scene-label">
-                              	    	                                                                                                        <span class="status-dot"></span>
-                              	    	                                                                                                                LIVE SPECIMEN
-                              	    	                                                                                                                      </div>
-
-                              	    	                                                                                                                            <div id="canvas-container"></div>
-
-                              	    	                                                                                                                                  <div class="specimen-info">
-                              	    	                                                                                                                                          <span>SPECIMEN 01 — 02</span>
-                              	    	                                                                                                                                                  <h2>Floral Structures</h2>
-                              	    	                                                                                                                                                          <p>Procedural botanical geometry</p>
-                              	    	                                                                                                                                                                </div>
-
-                              	    	                                                                                                                                                                      <div class="gesture-hint">
-                              	    	                                                                                                                                                                              DRAG RIGHT TO BLOOM
-                              	    	                                                                                                                                                                                      <span>← ROTATE / BLOOM →</span>
-                              	    	                                                                                                                                                                                            </div>
-
-                              	    	                                                                                                                                                                                                </section>
-
-                              	    	                                                                                                                                                                                                    <section class="controls">
-
-                              	    	                                                                                                                                                                                                          <div class="control-header">
-                              	    	                                                                                                                                                                                                                  <div>
-                              	    	                                                                                                                                                                                                                            <span class="eyebrow">INTERACTION</span>
-                              	    	                                                                                                                                                                                                                                      <h2>Flower Controls</h2>
-                              	    	                                                                                                                                                                                                                                              </div>
-
-                              	    	                                                                                                                                                                                                                                                      <button id="lock-btn" class="lock-btn">
-                              	    	                                                                                                                                                                                                                                                                <span id="lock-icon">◉</span>
-                              	    	                                                                                                                                                                                                                                                                          <span id="lock-label">LOCK OFF</span>
-                              	    	                                                                                                                                                                                                                                                                                  </button>
-                              	    	                                                                                                                                                                                                                                                                                        </div>
-
-                              	    	                                                                                                                                                                                                                                                                                              <div class="slider-section">
-                              	    	                                                                                                                                                                                                                                                                                                      <div class="slider-label">
-                              	    	                                                                                                                                                                                                                                                                                                                <label for="bloom-slider">PETAL OPENING</label>
-                              	    	                                                                                                                                                                                                                                                                                                                          <span id="bloom-value">12%</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                  </div>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                          <input
-                              	    	                                                                                                                                                                                                                                                                                                                                                    type="range"
-                              	    	                                                                                                                                                                                                                                                                                                                                                              id="bloom-slider"
-                              	    	                                                                                                                                                                                                                                                                                                                                                                        min="0"
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                  max="100"
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                            value="12"
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                    >
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                            <div class="slider-ends">
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                      <span>CLOSED</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                <span>FULL BLOOM</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                              </div>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                    <div class="instructions">
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                            <div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                      <span class="instruction-icon">↔</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <p>Drag to interact</p>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                <div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <span class="instruction-icon">⟳</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <p>Automatic 360°</p>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            </div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              <span class="instruction-icon">⌖</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        <p>Lock to explore</p>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                </div>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      </div>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          </section>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              <footer>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <span>BOTANICAL LABORATORY</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          <span>GENERATIVE ART / 2026</span>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              </footer>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                </main>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  <script type="module" src="./src/main.js"></script>
-
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  </body>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  </html>
-                              	    	                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
-                              	    }
-                              }
+    <footer class="footer">
+      <span>LETTERS & FLOWERS</span>
+      <span>BOTANICAL LABORATORY / GENERATIVE ART / 2026</span>
+    </footer>
+  </main>
+</body>
+</html>
