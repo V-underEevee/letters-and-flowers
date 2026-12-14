@@ -109,3 +109,84 @@ h1 em { color: var(--pink); font-family: var(--serif); font-weight: 500; }
   .instructions { grid-template-columns: 1fr; gap: 18px; margin-top: 32px; }
   .footer { flex-direction: column; font-size: 8px; }
 }
+
+/* BOTANICAL DIGITAL ATMOSPHERE */
+
+:root {
+  --space: #070b16;
+  --panel: #17233b;
+  --cyan: #a6d9cf;
+  --pink: #dda9c7;
+}
+
+.viewport {
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      rgba(23, 35, 59, 0.5),
+      transparent 65%
+    );
+}
+
+.viewport::before {
+  content: "";
+  position: absolute;
+  inset: 4% 2%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image:
+    linear-gradient(
+      rgba(166, 217, 207, 0.16) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(166, 217, 207, 0.16) 1px,
+      transparent 1px
+    );
+  background-size: 48px 48px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 15%,
+    black 80%,
+    transparent
+  );
+}
+
+.viewport::after {
+  content: "X: 001 / Y: 024 / SPECIMEN ACTIVE";
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  z-index: 2;
+  color: rgba(166, 217, 207, 0.42);
+  font: 8px var(--mono);
+  letter-spacing: 0.12em;
+  pointer-events: none;
+}
+
+.scene-label,
+.specimen-info,
+.gesture-hint {
+  z-index: 3;
+}
+
+.lock-btn {
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+#bloom-slider {
+  accent-color: var(--pink);
+}
+
+#bloom-slider:focus-visible,
+.lock-btn:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: 4px;
+}
