@@ -1,8 +1,36 @@
 import * as THREE from 'three';
 
 export class Flower {
-  constructor(type = 'lily', color = 0xa6d9cf, initialBloom = 0.12) {
-    this.type = type;
+  static PALETTES = {
+    stargazer: {
+      base: 0xe875a8,
+      throat: 0xf5d6df,
+      tip: 0xc92d75,
+      vein: 0xffe6ef,
+      edge: 0xffd6e5,
+      center: 0xeaa0c4,
+      filament: 0xffc45a,
+      anther: 0xe87932,
+      pollen: 0xffc45a,
+      emissive: 0x71304f
+    },
+    playtime: {
+      base: 0xe99abb,
+      throat: 0xf4c744,
+      tip: 0xd72d78,
+      vein: 0xffe078,
+      edge: 0xf7c5df,
+      center: 0xe9a6c6,
+      filament: 0xffc34d,
+      anther: 0xe87932,
+      pollen: 0xffd05a,
+      emissive: 0x75405b
+    }
+  };
+
+  constructor(variant = 'stargazer', initialBloom = 0.12) {
+    this.variant = variant;
+    this.palette = Flower.PALETTES[variant] || Flower.PALETTES.stargazer;
     this.group = new THREE.Group();
     this.head = new THREE.Group();
     this.petals = [];
@@ -214,12 +242,21 @@ export class Flower {
     );
   }
 
-  createPetalGeometry(length, width, cup, curveAmount) {
-    const rows = 44;
-    const cols = 24;
+  createPetalGeometry(length, width, cup, curveAmount, layerIndex = 0) {
+    const rows = 56;
+    const cols = 30;
     const positions = [];
+    const colors = [];
     const uvs = [];
     const indices = [];
+
+    const base = new THREE.Color(this.palette.base);
+    const throat = new THREE.Color(this.palette.throat);
+    const tip = new THREE.Color(this.palette.tip);
+    const paleEdge = new THREE.Color(
+      this.variant === 'stargazer' ? 0xffeaf1 : this.palette.edge
+    );
+    const speckle = new THREE.Color(0xb51f62);
 
     for (let i = 0; i <= rows; i++) {
       const u = i / rows;
@@ -227,15 +264,45 @@ export class Flower {
       for (let j = 0; j <= cols; j++) {
         const v = (j / cols) * 2 - 1;
         const p = this.petalPoint(
-          u,
-          v,
-          length,
-          width,
-          cup,
-          curveAmount
+          u, v, length, width, cup, curveAmount
         );
 
         positions.push(p.x, p.y, p.z);
+
+        let color = base.clone();
+
+        if (this.variant === 'playtime') {
+          const throatFade = 0.88 * (1 - THREE.MathUtils.smoothstep(u, 0.05, 0.50));
+          const goldenRib = 0.58 *
+            Math.exp(-Math.pow(v / 0.19, 2)) *
+            (1 - THREE.MathUtils.smoothstep(u, 0.10, 0.78));
+          color.lerp(throat, THREE.MathUtils.clamp(throatFade + goldenRib, 0, 0.96));
+        } else {
+          // Stargazer: garganta clara, rosa profundo y motas magenta.
+          const paleBase = 0.42 * (1 - THREE.MathUtils.smoothstep(u, 0.02, 0.34));
+          color.lerp(paleEdge, paleBase);
+
+          const spotA = Math.sin(u * 91 + Math.sin(v * 17) * 2.1);
+          const spotB = Math.cos(v * 53 + u * 29);
+          const spotMask =
+            THREE.MathUtils.smoothstep(u, 0.28, 0.42) *
+            (1 - THREE.MathUtils.smoothstep(u, 0.78, 0.92)) *
+            THREE.MathUtils.smoothstep(Math.abs(v), 0.18, 0.35);
+          const spots = spotMask *
+            THREE.MathUtils.smoothstep(spotA * spotB, 0.58, 0.88) * 0.62;
+          color.lerp(speckle, spots);
+        }
+
+        // Puntas fucsia para ambas variedades.
+        const tipWeight = this.variant === 'playtime' ? 0.9 : 0.48;
+        color.lerp(tip, tipWeight * THREE.MathUtils.smoothstep(u, 0.80, 0.995));
+
+        // Bordes luminosos: evocan pétalos de cristal.
+        const edgeWeight = (this.variant === 'stargazer' ? 0.30 : 0.12) *
+          THREE.MathUtils.smoothstep(Math.abs(v), 0.78, 0.99);
+        color.lerp(paleEdge, edgeWeight);
+
+        colors.push(color.r, color.g, color.b);
         uvs.push(j / cols, u);
       }
     }
@@ -244,26 +311,16 @@ export class Flower {
       for (let j = 0; j < cols; j++) {
         const a = i * (cols + 1) + j;
         const b = a + cols + 1;
-
-        indices.push(
-          a, a + 1, b,
-          b, a + 1, b + 1
-        );
+        indices.push(a, a + 1, b, b, a + 1, b + 1);
       }
     }
 
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute(positions, 3)
-    );
-    geometry.setAttribute(
-      'uv',
-      new THREE.Float32BufferAttribute(uvs, 2)
-    );
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-
     return geometry;
   }
 
@@ -291,8 +348,7 @@ export class Flower {
       }
     ];
 
-    const petalColors = [0xeaa9c7, 0xf5c8dc];
-    const petalEmissive = [0x713d61, 0x8a526f];
+    const petalEmissive = [this.palette.emissive, this.palette.emissive];
 
     let globalIndex = 0;
 
@@ -313,11 +369,13 @@ export class Flower {
           layer.length,
           layer.width,
           layer.cup,
-          layer.curve
+          layer.curve,
+          layerIndex
         );
 
         const material = new THREE.MeshPhysicalMaterial({
-          color: petalColors[layerIndex],
+          color: 0xffffff,
+          vertexColors: true,
           roughness: 0.22,
           metalness: 0.04,
           side: THREE.DoubleSide,
@@ -339,7 +397,7 @@ export class Flower {
         const wire = new THREE.LineSegments(
           new THREE.WireframeGeometry(geometry),
           new THREE.LineBasicMaterial({
-            color: 0xf4d9e8,
+            color: 0xffedf5,
             transparent: true,
             opacity: 0.34,
             depthWrite: false
@@ -373,7 +431,7 @@ export class Flower {
             false
           ),
           new THREE.MeshBasicMaterial({
-            color: 0xffe8f2,
+            color: this.palette.vein,
             transparent: true,
             opacity: 0.92
           })
@@ -407,7 +465,7 @@ export class Flower {
               false
             ),
             new THREE.MeshBasicMaterial({
-              color: 0xf7c9df,
+              color: this.palette.edge,
               transparent: true,
               opacity: 0.78
             })
@@ -419,7 +477,7 @@ export class Flower {
         const tip = new THREE.Mesh(
           new THREE.SphereGeometry(0.018, 10, 8),
           new THREE.MeshBasicMaterial({
-            color: 0xfff0f7,
+            color: this.palette.tip,
             transparent: true,
             opacity: 0.88
           })
@@ -457,7 +515,7 @@ export class Flower {
     const center = new THREE.Mesh(
       new THREE.SphereGeometry(0.105, 24, 20),
       new THREE.MeshPhysicalMaterial({
-        color: 0xe9a6c6,
+        color: this.palette.center,
         roughness: 0.22,
         metalness: 0.03,
         clearcoat: 1.0,
@@ -470,7 +528,7 @@ export class Flower {
     const halo = new THREE.Mesh(
       new THREE.SphereGeometry(0.2, 20, 16),
       new THREE.MeshBasicMaterial({
-        color: 0xf2b9d2,
+        color: this.palette.center,
         transparent: true,
         opacity: 0.08,
         blending: THREE.AdditiveBlending,
@@ -480,7 +538,7 @@ export class Flower {
     this.head.add(halo);
     this.halo = halo;
 
-    // Estambres rosados con anteras perladas.
+    // Estambres dorados y anteras naranja rojizas, contrastantes con el centro.
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2;
 
@@ -503,7 +561,7 @@ export class Flower {
       const filament = new THREE.Mesh(
         new THREE.TubeGeometry(curve, 24, 0.009, 6, false),
         new THREE.MeshBasicMaterial({
-          color: 0xf2bfd7
+          color: this.palette.filament
         })
       );
       this.head.add(filament);
@@ -511,8 +569,8 @@ export class Flower {
       const anther = new THREE.Mesh(
         new THREE.SphereGeometry(0.035, 12, 10),
         new THREE.MeshPhysicalMaterial({
-          color: 0xf5c7dc,
-          emissive: 0xd17da8,
+          color: this.palette.anther,
+          emissive: 0x9f3d18,
           emissiveIntensity: 1.15,
           roughness: 0.22,
           clearcoat: 1.0
@@ -546,7 +604,7 @@ export class Flower {
     const pollen = new THREE.Points(
       geometry,
       new THREE.PointsMaterial({
-        color: 0xf4c8dc,
+        color: this.palette.pollen,
         size: 0.025,
         transparent: true,
         opacity: 0,

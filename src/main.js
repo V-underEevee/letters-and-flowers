@@ -1,4 +1,3 @@
-
 import * as THREE from 'three';
 import { Flower } from './Flower.js';
 
@@ -30,8 +29,8 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   100
 );
-camera.position.set(0, 2.7, 7.4);
-camera.lookAt(0, 1.35, 0);
+camera.position.set(0, 3.15, 9.2);
+camera.lookAt(0, 1.55, 0);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -65,11 +64,83 @@ scene.add(pinkLight);
 const composition = new THREE.Group();
 scene.add(composition);
 
-const flower = new Flower('lily', 0xe4c9df, bloom);
-composition.add(flower.group);
+// Los tres tallos nacen muy próximos y se abren gradualmente hacia las flores.
+// El lirio central queda un poco más alto y adelantado para que se distingan
+// las tres variedades sin perder la silueta compacta del ramo.
+const flowerConfigs = [
+  {
+    variant: 'stargazer',
+    position: [-0.13, 0, -0.12],
+    scale: 1.00,
+    lean: 0.155,
+    yaw: -0.58,
+    bloomOffset: 0.015
+  },
+  {
+    variant: 'playtime',
+    position: [0.015, 0.045, 0.22],
+    scale: 1.075,
+    lean: -0.015,
+    yaw: 0.18,
+    bloomOffset: -0.025
+  },
+  {
+    variant: 'stargazer',
+    position: [0.13, 0, -0.10],
+    scale: 0.965,
+    lean: -0.17,
+    yaw: 0.62,
+    bloomOffset: 0.025
+  }
+];
+
+const flowers = flowerConfigs.map(config => {
+  const flower = new Flower(config.variant, bloom);
+
+  flower.group.position.set(...config.position);
+  flower.group.scale.setScalar(config.scale);
+
+  // La inclinación se aplica desde la base: los tallos se acercan abajo
+  // y las cabezas se separan arriba, como un ramo sostenido con la mano.
+  flower.group.rotation.z = config.lean;
+  flower.group.rotation.y = config.yaw;
+
+  flower.setBloom(
+    THREE.MathUtils.clamp(bloom + config.bloomOffset, 0, 1)
+  );
+
+  composition.add(flower.group);
+  return { flower, bloomOffset: config.bloomOffset };
+});
+
+// Atadura discreta que reúne visualmente los tres tallos.
+const stemBinding = new THREE.Mesh(
+  new THREE.TorusGeometry(0.205, 0.018, 8, 48),
+  new THREE.MeshStandardMaterial({
+    color: 0x315f43,
+    roughness: 0.78,
+    metalness: 0.0
+  })
+);
+stemBinding.rotation.x = Math.PI / 2;
+stemBinding.position.set(0, 0.43, 0.015);
+composition.add(stemBinding);
+
+// Pequeño segundo giro de fibra, para que la atadura parezca una cinta vegetal.
+const bindingAccent = new THREE.Mesh(
+  new THREE.TorusGeometry(0.205, 0.006, 6, 48),
+  new THREE.MeshStandardMaterial({
+    color: 0x78a66d,
+    roughness: 0.72,
+    metalness: 0.0
+  })
+);
+bindingAccent.rotation.x = Math.PI / 2;
+bindingAccent.position.set(0, 0.465, 0.015);
+composition.add(bindingAccent);
 
 const floorGlow = new THREE.Mesh(
-  new THREE.CircleGeometry(1.65, 64),
+  new THREE.CircleGeometry(2.35, 64),
   new THREE.MeshBasicMaterial({
     color: 0x243c52,
     transparent: true,
@@ -78,7 +149,7 @@ const floorGlow = new THREE.Mesh(
   })
 );
 floorGlow.rotation.x = -Math.PI / 2;
-floorGlow.position.y = 0.015;
+floorGlow.position.y = 0.012;
 composition.add(floorGlow);
 
 function createStars() {
@@ -116,7 +187,12 @@ const stars = createStars();
 
 function updateBloom(value) {
   bloom = THREE.MathUtils.clamp(value, 0, 1);
-  flower.setBloom(bloom);
+
+  flowers.forEach(({ flower, bloomOffset }) => {
+    flower.setBloom(
+      THREE.MathUtils.clamp(bloom + bloomOffset, 0, 1)
+    );
+  });
 
   if (slider) {
     slider.value = String(Math.round(bloom * 100));
@@ -169,17 +245,14 @@ canvas.addEventListener('pointermove', event => {
 
   if (locked) {
     composition.rotation.y += dx * 0.008;
-
     composition.rotation.x = THREE.MathUtils.clamp(
       composition.rotation.x + dy * 0.005,
       -0.55,
       0.55
     );
-  } else {
-    if (Math.abs(dx) > 0) {
-      autoDirection = dx > 0 ? 1 : -1;
-      updateBloom(bloom + dx * 0.0025);
-    }
+  } else if (Math.abs(dx) > 0) {
+    autoDirection = dx > 0 ? 1 : -1;
+    updateBloom(bloom + dx * 0.0025);
   }
 });
 
@@ -194,12 +267,10 @@ canvas.addEventListener('lostpointercapture', stopDragging);
 function resize() {
   const width = container.clientWidth;
   const height = container.clientHeight;
-
   if (!width || !height) return;
 
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
-
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
 }
@@ -210,20 +281,18 @@ const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
-
   const delta = Math.min(clock.getDelta(), 0.05);
 
   if (!locked && !dragging) {
-    composition.rotation.y += delta * 0.34 * autoDirection;
+    composition.rotation.y += delta * 0.24 * autoDirection;
   }
 
-  flower.update(delta);
+  flowers.forEach(({ flower }) => flower.update(delta));
   stars.rotation.y += delta * 0.002;
-
   renderer.render(scene, camera);
 }
 
 updateBloom(bloom);
 animate();
 
-console.info('Letters & Flowers: escena 3D iniciada.');
+console.info('Letters & Flowers: ramo unido de dos Stargazer y una Playtime iniciado.');
